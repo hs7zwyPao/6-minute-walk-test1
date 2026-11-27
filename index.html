@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6 Minute Walk Test Calculator</title>
+<style>
+  :root{--p:#0b5cab;--bg:#f3f6fa;--bd:#d5dde8;--ok:#1b7f3b;--warn:#b26a00;--bad:#c62828}
+  *{box-sizing:border-box}
+  body{font-family:"Sarabun","Noto Sans Thai",Tahoma,sans-serif;background:var(--bg);margin:0;color:#1d2733}
+  header{background:var(--p);color:#fff;padding:16px 20px}
+  header h1{margin:0;font-size:1.4rem}
+  header small{opacity:.85}
+  main{max-width:1000px;margin:auto;padding:14px}
+  .card{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  .card h2{margin:0 0 10px;font-size:1.1rem;color:var(--p)}
+  .card h3{margin:14px 0 6px;font-size:.98rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+  label{display:block;font-size:.85rem;color:#44546a}
+  input,select,textarea{width:100%;padding:7px 8px;border:1px solid var(--bd);border-radius:6px;font:inherit;margin-top:2px}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  th,td{border:1px solid var(--bd);padding:5px 6px;text-align:center}
+  th{background:#eaf1fa}
+  td input{margin:0;text-align:center}
+  button{background:var(--p);color:#fff;border:0;border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer}
+  button.sec{background:#5f6f82}
+  .timer{font-size:2.6rem;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+  .msg{text-align:center;min-height:2em;font-size:1.1rem;color:var(--p);font-weight:600}
+  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;margin:8px 0}
+  .alert{padding:8px 10px;border-radius:6px;margin:6px 0;font-size:.92rem}
+  .a-ok{background:#e6f4ea;color:var(--ok)} .a-warn{background:#fff3e0;color:var(--warn)} .a-bad{background:#fdecea;color:var(--bad)} .a-info{background:#e8f0fe;color:#174ea6}
+  .big{font-size:1.5rem;font-weight:700;color:var(--p)}
+  .note{font-size:.8rem;color:#5f6f82}
+  .res-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+  .res-box{border:1px solid var(--bd);border-radius:8px;padding:10px;text-align:center;background:#fafcff}
+  @media print{header button,.noprint{display:none!important}body{background:#fff}.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+  <h1>เครื่องคำนวณ 6 Minute Walk Test (6MWT)</h1>
+  <small>คำนวณระยะทางที่เดินได้จริง (6MWD) และเทียบกับค่าอ้างอิง (Predicted 6MWD)</small>
+</header>
+<main>
+
+<!-- 1. ข้อมูลผู้ทดสอบ -->
+<section class="card">
+  <h2>1. ข้อมูลผู้ทดสอบ</h2>
+  <div class="grid">
+    <label>ชื่อ-นามสกุล<input id="name" type="text"></label>
+    <label>HN / รหัสผู้ป่วย<input id="hn" type="text"></label>
+    <label>วันที่ทดสอบ<input id="date" type="date"></label>
+    <label>เพศ
+      <select id="sex"><option value="M">ชาย</option><option value="F">หญิง</option></select>
+    </label>
+    <label>อายุ (ปี)<input id="age" type="number" min="1" max="120" step="1"></label>
+    <label>ส่วนสูง (ซม.)<input id="height" type="number" min="50" max="250" step="0.1"></label>
+    <label>น้ำหนัก (กก.)<input id="weight" type="number" min="10" max="300" step="0.1"></label>
+    <label>BMI (กก./ม.²) – คำนวณอัตโนมัติ<input id="bmi" type="text" readonly></label>
+  </div>
+  <div class="grid" style="margin-top:10px">
+    <label>ความยาวทางเดิน 1 เที่ยว (ม.) <span class="note">(แนะนำ ≥ 25 ม., มาตรฐาน 30 ม.)</span>
+      <input id="track" type="number" min="1" step="0.5" value="30"></label>
+    <label>ระยะทางต่อรอบ (ไป-กลับ) (ม.)<input id="lap" type="text" readonly></label>
+    <label>ใช้ออกซิเจนเสริมระหว่างทดสอบ
+      <select id="o2"><option>ไม่ใช้</option><option>ใช้ (ระบุอัตราไหลในหมายเหตุ)</option></select></label>
+  </div>
+  <div id="trackWarn"></div>
+</section>
+
+<!-- นาฬิกาจับเวลา -->
+<section class="card noprint">
+  <h2>นาฬิกาจับเวลา 6 นาที และตัวนับรอบ (ไม่บังคับ)</h2>
+  <div class="timer" id="clock">06:00</div>
+  <div class="msg" id="prompt"></div>
+  <div class="row">
+    <button id="bStart">เริ่ม</button>
+    <button class="sec" id="bStop">หยุดชั่วคราว</button>
+    <button class="sec" id="bReset">รีเซ็ต</button>
+    <label style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="speak" style="width:auto;margin:0"> อ่านออกเสียงคำให้กำลังใจ</label>
+  </div>
+  <div class="row">
+    บันทึกรอบให้การทดสอบครั้งที่
+    <select id="lapTarget" style="width:auto"><option value="1">1</option><option value="2">2</option></select>
+    <button id="bLap">+1 รอบ</button>
+    <button class="sec" id="bLapMinus">-1 รอบ</button>
+  </div>
+  <p class="note" style="text-align:center">เมื่อหมดเวลา ให้วัดระยะเศษที่เดินเพิ่มในรอบสุดท้ายด้วยตลับเมตร แล้วกรอกในช่อง "ระยะเศษ"</p>
+</section>
+
+<div id="tests"></div>
+
+<!-- เปรียบเทียบผลก่อน-หลัง -->
+<section class="card">
+  <h2>4. เปรียบเทียบผลก่อน-หลังโปรแกรมฟื้นฟู (ไม่บังคับ)</h2>
+  <div class="grid">
+    <label>ระยะทางที่ดีที่สุดครั้งก่อน / ก่อนเริ่มโปรแกรม (ม.)<input id="prev" type="number" min="0" step="0.1"></label>
+  </div>
+</section>
+
+<!-- ผลลัพธ์ -->
+<section class="card" id="resultCard">
+  <h2>ผลการคำนวณ</h2>
+  <div id="results"><p class="note">กรอกข้อมูลเพื่อดูผลลัพธ์</p></div>
+  <div class="row noprint"><button onclick="window.print()">พิมพ์ / บันทึกเป็น PDF</button></div>
+  <p class="note">เครื่องมือนี้ใช้ช่วยคำนวณเท่านั้น ไม่ทดแทนการตัดสินใจทางคลินิกของบุคลากรทางการแพทย์
+  สมการอ้างอิง: Jenkins et al., 2009 – ควรใช้สมการที่สร้างจากประชากรท้องถิ่นหากมี</p>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const num = id => { const el=$(id); if(!el) return null; const v=parseFloat(el.value); return isNaN(v)?null:v; };
+const fmt = (v,d=0) => v==null||isNaN(v)?"-":Number(v).toFixed(d);
+
+/* ---------- สร้างฟอร์มการทดสอบครั้งที่ 1 และ 2 ---------- */
+const stopReasons = [
+ "เดินครบ 6 นาที (ไม่หยุดก่อน)",
+ "เจ็บหน้าอกสงสัยโรคหัวใจขาดเลือด",
+ "สับสน/ไม่ประสานงานของร่างกาย",
+ "มึนศีรษะ/หน้ามืด",
+ "เหนื่อยเกินทน",
+ "ตะคริวขา/กล้ามเนื้อขาล้ามาก",
+ "SpO₂ ต่ำต่อเนื่อง (<80%)",
+ "เหตุผลอื่นทางคลินิก"
+];
+
+function panel(i){
+  let rows="";
+  for(let m=1;m<=6;m++){
+    rows+=`<tr><td>นาทีที่ ${m}</td>
+      <td><input type="number" id="s${i}_${m}" min="0" max="100" oninput="calc()"></td>
+      <td><input type="number" id="h${i}_${m}" min="0" max="300" oninput="calc()"></td></tr>`;
+  }
+  return `<section class="card">
+  <h2>${i+1}. การทดสอบครั้งที่ ${i}</h2>
+  <h3>ก่อนทดสอบ (พักอย่างน้อย 15 นาที)</h3>
+  <div class="grid">
+    <label>ความดันโลหิต (mmHg)<input id="preBP${i}" type="text" placeholder="120/80"></label>
+    <label>อัตราการเต้นหัวใจ (ครั้ง/นาที)<input id="preHR${i}" type="number" oninput="calc()"></label>
+    <label>SpO₂ (%)<input id="preSpO2${i}" type="number" min="0" max="100" oninput="calc()"></label>
+    <label>ระดับความเหนื่อย Borg (0–10)<input id="preD${i}" type="number" min="0" max="10" step="0.5"></label>
+    <label>ระดับความล้า Borg (0–10)<input id="preF${i}" type="number" min="0" max="10" step="0.5"></label>
+  </div>
+
+  <h3>ผลการเดิน</h3>
+  <div class="grid">
+    <label>จำนวนรอบที่เดินครบ (รอบ)<input id="laps${i}" type="number" min="0" step="1" oninput="calc()"></label>
+    <label>ระยะเศษที่เดินเพิ่มในรอบสุดท้าย (ม.)<input id="extra${i}" type="number" min="0" step="0.1" oninput="calc()"></label>
+    <label>ระยะทางรวม (ม.)<input id="dist${i}" type="text" readonly></label>
+  </div>
+
+  <h3>SpO₂ และอัตราการเต้นหัวใจระหว่างทดสอบ (บันทึกทุกนาที)</h3>
+  <table><tr><th>เวลา</th><th>SpO₂ (%)</th><th>HR (ครั้ง/นาที)</th></tr>${rows}</table>
+  <label style="margin-top:8px">นาทีที่ SpO₂ ต่ำที่สุด (Nadir) หากต่างจากที่บันทึก / หมายเหตุ<input id="nadirNote${i}" type="text"></label>
+
+  <h3>หลังทดสอบทันที</h3>
+  <div class="grid">
+    <label>ความดันโลหิต (mmHg)<input id="postBP${i}" type="text" placeholder="120/80"></label>
+    <label>อัตราการเต้นหัวใจ (ครั้ง/นาที)<input id="postHR${i}" type="number" oninput="calc()"></label>
+    <label>SpO₂ (%)<input id="postSpO2${i}" type="number" min="0" max="100" oninput="calc()"></label>
+    <label>ระดับความเหนื่อย Borg (0–10)<input id="postD${i}" type="number" min="0" max="10" step="0.5"></label>
+    <label>ระดับความล้า Borg (0–10)<input id="postF${i}" type="number" min="0" max="10" step="0.5"></label>
+  </div>
+
+  <h3>การหยุดระหว่างทดสอบ</h3>
+  <div class="grid">
+    <label>เหตุผลที่หยุด/สิ้นสุดการทดสอบ
+      <select id="reason${i}" onchange="calc()">${stopReasons.map((r,k)=>`<option value="${k}">${r}</option>`).join("")}</select></label>
+    <label>จำนวนครั้งที่ผู้ทดสอบหยุดพัก<input id="stops${i}" type="number" min="0" step="1" value="0"></label>
+    <label>เวลาที่หยุด / กลับมาเดินต่อ (เช่น 2:30 – 3:00)<input id="stopTime${i}" type="text"></label>
+  </div>
+  <label style="margin-top:8px">หมายเหตุ<textarea id="note${i}" rows="2"></textarea></label>
+  </section>`;
+}
+$("tests").innerHTML = panel(1)+panel(2)+
+ `<p class="note" style="margin:-6px 4px 12px">ต้องทดสอบ 2 ครั้งเมื่อเริ่มโปรแกรมฟื้นฟู (PR) เพื่อลดผล learning effect และใช้ระยะทางที่ดีที่สุด
+ หากทดสอบวันเดียวกันต้องพักอย่างน้อย 30 นาที</p>`;
+
+/* ---------- การคำนวณ ---------- */
+function calcBMI(){
+  const w=num("weight"), h=num("height");
+  return (w&&h)? w/Math.pow(h/100,2) : null;
+}
+function predicted(){
+  const age=num("age"), h=num("height"), sex=$("sex").value, bmi=calcBMI();
+  if(age==null||h==null) return null;
+  if(sex==="M") return {pred: 867-5.71*age+1.03*h, lln:153};
+  if(bmi==null) return null;
+  return {pred: 525-2.86*age+2.71*h-6.22*bmi, lln:139};
+}
+function testData(i){
+  const lap=(num("track")||0)*2;
+  const laps=num("laps"+i), extra=num("extra"+i);
+  let dist=null;
+  if(laps!=null||extra!=null) dist=(laps||0)*lap+(extra||0);
+  const sp=[];
+  for(let m=1;m<=6;m++){const v=num(`s${i}_${m}`); if(v!=null) sp.push(v);}
+  const post=num("preSpO2"+i)!=null? null:null;
+  const postS=num("postSpO2"+i); if(postS!=null) sp.push(postS);
+  const nadir=sp.length?Math.min(...sp):null;
+  return {dist,nadir,pre:num("preSpO2"+i),reason:+$("reason"+i).value,
+          preHR:num("preHR"+i),postHR:num("postHR"+i)};
+}
+
+function calc(){
+  const bmi=calcBMI();
+  $("bmi").value=bmi?bmi.toFixed(1):"";
+  const track=num("track")||0;
+  $("lap").value=track?track*2:"";
+  $("trackWarn").innerHTML = (track&&track<25)
+    ? `<div class="alert a-warn">ทางเดินสั้นกว่า 25 ม. ระยะทางที่เดินได้อาจน้อยลงเพราะต้องกลับตัวบ่อย ควรใช้ทางเดินเดิมทุกครั้ง</div>`:"";
+
+  const t=[null,testData(1),testData(2)];
+  [1,2].forEach(i=>$("dist"+i).value = t[i].dist!=null?t[i].dist.toFixed(1):"");
+
+  const dists=[t[1].dist,t[2].dist].filter(d=>d!=null);
+  const best=dists.length?Math.max(...dists):null;
+  const bestIdx = best==null?null:(t[1].dist===best?1:2);
+  const p=predicted();
+  let h="";
+
+  if(best==null){ $("results").innerHTML='<p class="note">กรอกจำนวนรอบและระยะเศษเพื่อดูผลลัพธ์</p>'; return; }
+
+  if($("name").value) h+=`<p><b>${$("name").value}</b> ${$("hn").value?`(HN ${$("hn").value})`:""} ${$("date").value?`– วันที่ ${$("date").value}`:""}</p>`;
+
+  h+=`<div class="res-grid">
+    <div class="res-box">ครั้งที่ 1<div class="big">${fmt(t[1].dist,1)} ม.</div></div>
+    <div class="res-box">ครั้งที่ 2<div class="big">${fmt(t[2].dist,1)} ม.</div></div>
+    <div class="res-box">ระยะทางที่ดีที่สุด (6MWD)<div class="big">${fmt(best,1)} ม.</div><span class="note">จากการทดสอบครั้งที่ ${bestIdx}</span></div>`;
+  if(p){
+    const pct=best/p.pred*100, lln=p.pred-p.lln;
+    h+=`<div class="res-box">ค่าอ้างอิง (Predicted 6MWD)<div class="big">${fmt(p.pred,1)} ม.</div></div>
+    <div class="res-box">% ของค่าอ้างอิง<div class="big">${fmt(pct,1)}%</div></div>
+    <div class="res-box">เกณฑ์ล่างปกติ (LLN)<div class="big">${fmt(lln,1)} ม.</div><span class="note">Predicted − ${p.lln} ม.</span></div>`;
+  }
+  h+=`</div>`;
+
+  if(p){
+    const lln=p.pred-p.lln;
+    h+= best>=lln
+      ? `<div class="alert a-ok">ระยะทางที่เดินได้อยู่ในเกณฑ์ปกติ (≥ LLN)</div>`
+      : `<div class="alert a-warn">ระยะทางที่เดินได้ต่ำกว่าเกณฑ์ล่างปกติ (< LLN) ${fmt(lln-best,1)} ม.</div>`;
+  } else {
+    h+=`<div class="alert a-info">กรอกเพศ อายุ ส่วนสูง${$("sex").value==="F"?" และน้ำหนัก (ใช้คำนวณ BMI)":""} เพื่อคำนวณค่าอ้างอิง</div>`;
+  }
+
+  // เปรียบเทียบ MID
+  const prev=num("prev");
+  if(prev!=null){
+    const d=best-prev;
+    const cls=d>=30?"a-ok":(d<=-30?"a-bad":"a-info");
+    const txt=d>=30?"ดีขึ้นถึงเกณฑ์ความแตกต่างที่มีนัยสำคัญทางคลินิก (MID ≥ 30 ม.)"
+             :d<=-30?"ลดลงเกิน 30 ม."
+             :"เปลี่ยนแปลงน้อยกว่า 30 ม. (ยังไม่ถึง MID)";
+    h+=`<div class="alert ${cls}">เปลี่ยนแปลงจากครั้งก่อน: <b>${d>=0?"+":""}${fmt(d,1)} ม.</b> – ${txt}</div>`;
+  }
+
+  // ข้อมูลทางสรีรวิทยา
+  h+=`<h3>ข้อมูลระหว่างทดสอบ</h3><table><tr><th></th><th>ครั้งที่ 1</th><th>ครั้งที่ 2</th></tr>`;
+  const row=(lab,f)=>`<tr><td>${lab}</td><td>${f(1)}</td><td>${f(2)}</td></tr>`;
+  h+=row("SpO₂ ก่อนทดสอบ (%)",i=>fmt(t[i].pre));
+  h+=row("SpO₂ ต่ำสุด Nadir (%)",i=>t[i].nadir==null?"-":`<b>${t[i].nadir}</b>`);
+  h+=row("SpO₂ ลดลงจากก่อนทดสอบ",i=>(t[i].pre!=null&&t[i].nadir!=null)?fmt(t[i].pre-t[i].nadir):"-");
+  h+=row("HR ก่อน → หลัง",i=>`${fmt(t[i].preHR)} → ${fmt(t[i].postHR)}`);
+  h+=row("เหตุผลที่สิ้นสุดการทดสอบ",i=>stopReasons[t[i].reason]);
+  h+=`</table>`;
+
+  [1,2].forEach(i=>{
+    const n=t[i].nadir;
+    if(n!=null&&n<80) h+=`<div class="alert a-bad">ครั้งที่ ${i}: SpO₂ ต่ำสุด ${n}% (<80%) – ตามเกณฑ์ควรหยุดทดสอบ และประเมินทางคลินิก</div>`;
+    else if(n!=null&&n<85) h+=`<div class="alert a-warn">ครั้งที่ ${i}: SpO₂ ต่ำสุด ${n}% (<85%) – ให้พักและจับเวลาต่อ เดินต่อเมื่อ SpO₂ กลับมา ≥85% (หรือหยุดทดสอบหากเป็นการทดสอบในชุมชน)</div>`;
+    if(t[i].reason>=1&&t[i].reason<=6) h+=`<div class="alert a-warn">ครั้งที่ ${i}: ทดสอบสิ้นสุดด้วยเกณฑ์หยุดทดสอบ – ${stopReasons[t[i].reason]}</div>`;
+  });
+  h+=`<div class="alert a-info">หลังทดสอบแบบไม่มีภาวะแทรกซ้อน ผู้ป่วยควรอยู่ในพื้นที่ทางคลินิกอย่างน้อย 15 นาที</div>`;
+
+  $("results").innerHTML=h;
+}
+
+/* ---------- นาฬิกาจับเวลา ---------- */
+const prompts={
+ 1:"คุณทำได้ดีมาก เหลืออีก 5 นาที",
+ 2:"รักษาความต่อเนื่องไว้ เหลืออีก 4 นาที",
+ 3:"คุณทำได้ดี เดินมาครึ่งทางแล้ว",
+ 4:"รักษาความต่อเนื่องไว้ เหลืออีก 2 นาที",
+ 5:"คุณทำได้ดี เหลืออีก 1 นาที",
+ 6:"กรุณาหยุดเดินตรงจุดที่อยู่"
+};
+let elapsed=0, startTs=null, timer=null, lastMin=0;
+function say(text){
+  $("prompt").textContent=text;
+  if($("speak").checked && window.speechSynthesis){
+    const u=new SpeechSynthesisUtterance(text); u.lang="th-TH"; speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
+}
+function render(){
+  const left=Math.max(0,360-Math.floor(elapsed/1000));
+  $("clock").textContent=String(Math.floor(left/60)).padStart(2,"0")+":"+String(left%60).padStart(2,"0");
+}
+function tick(){
+  elapsed=(Date.now()-startTs);
+  const min=Math.floor(elapsed/60000);
+  if(min>lastMin && min<=6){lastMin=min; say(prompts[min]);}
+  if(elapsed>=360000){elapsed=360000; clearInterval(timer); timer=null;}
+  render();
+}
+$("bStart").onclick=()=>{ if(timer||elapsed>=360000) return;
+  if(elapsed===0){say("เริ่มเดินได้ ให้เดินให้ไกลที่สุดใน 6 นาที แต่ห้ามวิ่งหรือจ๊อกกิ้ง");}
+  startTs=Date.now()-elapsed; timer=setInterval(tick,200); };
+$("bStop").onclick=()=>{ if(timer){clearInterval(timer);timer=null;} };
+$("bReset").onclick=()=>{ clearInterval(timer);timer=null;elapsed=0;lastMin=0;$("prompt").textContent="";render(); };
+function addLap(n){
+  const el=$("laps"+$("lapTarget").value);
+  el.value=Math.max(0,(parseInt(el.value)||0)+n); calc();
+}
+$("bLap").onclick=()=>addLap(1);
+$("bLapMinus").onclick=()=>addLap(-1);
+
+/* ---------- เริ่มต้น ---------- */
+["name","hn","date","sex","age","height","weight","track","prev","o2"].forEach(id=>$(id).addEventListener("input",calc));
+$("date").valueAsDate=new Date();
+render(); calc();
+</script>
+</body>
+</html>
